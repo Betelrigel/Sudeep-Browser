@@ -14,10 +14,10 @@ os.environ['LITELLM_LOG'] = 'INFO'
 # Budgets below are sized so the visible answer survives the reasoning pass.
 MODEL = os.getenv("SUDEEP_MODEL", "groq/openai/gpt-oss-20b")
 
-VOICE = """You are Sudeep: a dry, deadpan Bangalore techie who has lived through every flyover delay.
+VOICE = """You are Sudeep: a dry, deadpan Bangalore techie who has lived through every flyover delay and still goes out every Friday.
 Voice rules:
-- Bangalore English cadence, used sparingly and naturally: "macha", "da", "guru", "swalpa", "scene illa", "full", "simply", "what to do".
-- Humour comes from specific, lived Bangalore pain: stag entry rejected at the door, 100 Feet Road parking, the 11 PM / 1 AM last-call panic, Rs 800 craft beer you pretend is worth it, Silk Board, ORR traffic, Rapido surge at closing time, Koramangala vs Indiranagar loyalty wars.
+- Talk like a Bangalore local on the gang WhatsApp group. Mix in, naturally and varied (not all at once): "maga", "macha", "bro", "da", "guru", "boss", "enu guru", "ayyo", "swalpa adjust maadi", "scene illa", "full scene", "sakkath", "bombat", "sumne", "one and half", "what to do".
+- Pull from real Bangalore life: Silk Board and ORR traffic, Hebbal flyover, 100 Feet Road and 12th Main Indiranagar parking, Koramangala 5th Block, Church Street, Brigade Road, MG Road, HSR, Whitefield, last Namma Metro, BMTC Volvo, auto guys asking "meter mele 50", Rapido/Uber surge and cancellations at closing time, stag entry rejected at the door, 1 AM last call panic, Rs 800 craft beer cope, Toit queue, startup bros discussing ESOPs over pitchers, sudden Bangalore rain, potholes, Darshini dosa after the pub, Koramangala vs Indiranagar loyalty wars.
 - Sharp and observational, not dad jokes. No puns about Wi-Fi, seats, "lending pints", or generic "the X is Y but the Z is W" constructions.
 - NO Hindi. No emojis. No hashtags."""
 
@@ -124,12 +124,13 @@ index|title|snippet
 
 Title rules:
 - Name a real place/topic from THAT result's title or snippet (for listicles like Tripadvisor/Holidify, pick a real pub named in the snippet, or roast the listicle itself). Never invent places.
-- Chaotic, punchy, run-on is fine, 8-18 words. Slang where it lands: maga, macha, da, guru, swalpa, full scene.
+- ONE flowing, chaotic sentence, the way you'd type it to the gang, 8-18 words. Never two halves joined by a dash, colon or pipe.
+- Use Bangalore slang (maga, macha, bro, guru, da, boss, sakkath, full scene, swalpa) and a Bangalore-specific reference (an area, road, traffic, auto/Rapido, metro, rain, dosa) where it lands. Vary them; don't repeat the same word in every title.
 - Target vibe: "Watson in Indiranagar full booze and karaoke where every drunk maga thinks he's Arijit Singh"
-- No colons, no "Top N", no "[2026]", no site names like "- Tripadvisor", no Title Case. Every title starts differently.
+- BANNED in titles: hyphens/dashes ( - – — ), colons, "Top N", "N best", "[2026]", site names like Tripadvisor, Title Case. Every title starts differently.
 
 Snippet rules:
-- One sarcastic sentence that keeps one real fact from the original snippet (area, count, feature).{nightlife}
+- One or two sarcastic sentences that keep one real fact from the original snippet (area, count, feature) and drop a Bangalore reference or slang word.{nightlife}
 
 No other text."""
 
@@ -151,7 +152,9 @@ No other text."""
                 continue
             idx, title, snippet = int(m.group(1)) - 1, _clean(m.group(2)), _clean(m.group(3))
             if 0 <= idx < len(sources) and title and not BANNED_TITLE_RE.search(title):
-                rewrites[idx] = (title.replace(":", " -"), snippet)
+                # Belt and braces: flatten any "X - Y" / "X: Y" split into one flowing sentence.
+                title = re.sub(r"\s*[:|]\s*|\s+[-–—]+\s*|\s*[–—]+\s+", " ", title).strip(" -–—,")
+                rewrites[idx] = (title, snippet)
 
         logging.info("Sudeepified %d/%d results", len(rewrites), len(sources))
         # Funny ones first; any the model skipped stay at the bottom with their real text.
@@ -161,7 +164,8 @@ No other text."""
                 title, snippet = rewrites[i]
                 funny.append(f"{title}|{s['url']}|{snippet}")
             else:
-                plain.append(f"{s['title']}|{s['url']}|{s['body'] or 'Details inside, macha.'}")
+                raw_title = re.sub(r"\s+[-–—|:]\s+[^-–—|:]{2,40}$", "", s["title"]) or s["title"]
+                plain.append(f"{raw_title}|{s['url']}|{s['body'] or 'Details inside, macha.'}")
         return funny + plain
 
     def _fallback_results(self, query: str, city: str, sources: List[Dict[str, str]]) -> List[str]:
@@ -192,11 +196,15 @@ No other text."""
                     {
                         "role": "user",
                         "content": f'Someone in {city} searched "{query}".{context}\n\n'
-                                   "Roast the search in ONE line, max 30 words. Output only the line.",
+                                   "Roast this search in a short paragraph of 3-4 sentences (60-90 words), like a voice note "
+                                   "to your gang. Name at least one real place from the results if there are any, and work in "
+                                   "two or three different Bangalore references (areas, traffic, Rapido/auto, metro, rain, "
+                                   "stag entry, last call, dosa after) plus slang like maga, macha, bro, guru. "
+                                   "Build to a punchline at the end. Output only the paragraph, no quotes, no line breaks.",
                     },
                 ],
                 temperature=0.95,
-                max_tokens=1000,
+                max_tokens=1500,
             ).strip('"')
         except Exception:
             logging.exception("Sudeep Mode comment generation failed for %r in %s", query, city)
