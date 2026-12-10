@@ -98,69 +98,71 @@ class SudeepSearchCrew:
         if not self.groq_api_key:
             return self._fallback_results(query, city, sources)
 
-        if sources:
-            source_block = "\n".join(
-                f"[{i + 1}] {s['title']} | {s['url']} | {s['body'][:300]}" for i, s in enumerate(sources)
-            )
-            grounding = f"""Live web search results (ground truth, use ONLY real names found here):
-{source_block}
+        if not sources:
+            return self._fallback_results(query, city, sources)
+        return self._sudeepify(query, city, sources[:7])
 
-Pick the 7 most useful real, specific entities from these results (for "best X" queries: individual places/products named in the snippets, not the listicle sites themselves)."""
-        else:
-            grounding = f"""Live search is unavailable. Use only real, well-known, currently operating entities in {city} that you are confident exist (e.g. for pubs in Bangalore: Toit, Arbor Brewing Company, Biergarten, Bob's Bar, Windmills Craftworks, Pecos). Never invent names."""
+    def _sudeepify(self, query: str, city: str, sources: List[Dict[str, str]]) -> List[str]:
+        """One batch LLM call that rewrites real search titles/snippets in Sudeep's voice.
 
+        The model only returns `index|title|snippet`; URLs are re-attached by index,
+        so links can never be invented or altered.
+        """
+        source_block = "\n".join(
+            f"{i + 1}|{s['title']}|{s['body'][:280]}" for i, s in enumerate(sources)
+        )
         nightlife = ""
         if NIGHTLIFE_RE.search(query):
-            nightlife = "\nNightlife angle: stag entry rules, cover charges, last call, parking, Rs 800 pints, queue drama, Rapido at 1 AM."
+            nightlife = "\n- Nightlife ammo: stag entry, cover charge, last call panic, Rs 800 pints, karaoke uncles, Rapido surge at 1 AM."
 
-        prompt = f"""Query: "{query}" (city: {city})
+        prompt = f"""Someone in {city} searched "{query}". Here are the real search results (index|title|snippet):
+{source_block}
 
-{grounding}
+Rewrite EVERY result as a roast-heavy Bangalore local summarising that link to a friend.
+Output one line per result, same index, format exactly:
+index|title|snippet
 
-Write exactly 7 search results, one per line, in this exact format:
-Name|URL|Title|Snippet
+Title rules:
+- Name a real place/topic from THAT result's title or snippet (for listicles like Tripadvisor/Holidify, pick a real pub named in the snippet, or roast the listicle itself). Never invent places.
+- Chaotic, punchy, run-on is fine, 8-18 words. Slang where it lands: maga, macha, da, guru, swalpa, full scene.
+- Target vibe: "Watson in Indiranagar full booze and karaoke where every drunk maga thinks he's Arijit Singh"
+- No colons, no "Top N", no "[2026]", no site names like "- Tripadvisor", no Title Case. Every title starts differently.
 
-- Name: the real entity's name (e.g. "Toit, Indiranagar").
-- URL: the exact URL from the search results where that entity appears; if none fits, write NONE.
-- Title: a funny Google-style headline that names the real entity. Vary the structure across lines: some statements, some questions, some fragments, a mock review quote, a warning. Max 12 words.
-- Snippet: one sharp sentence of Bangalore sarcasm that includes one real, accurate detail about that entity (area, known for, vibe).{nightlife}
+Snippet rules:
+- One sarcastic sentence that keeps one real fact from the original snippet (area, count, feature).{nightlife}
 
-Hard bans:
-- NEVER use a colon in Title. NEVER use "<Place>: Where ..." or any "Where the X is Y" phrasing.
-- No two titles may start with the same word.
-- No invented places, no generic names like "Area's Beer-Lounge".
-- No numbering, no markdown, no extra text."""
+No other text."""
 
         try:
             raw = self._complete(
                 [{"role": "system", "content": VOICE}, {"role": "user", "content": prompt}],
                 temperature=0.9,
-                max_tokens=3000,
+                max_tokens=2500,
             )
-            logging.info("Raw AI output:\n%s", raw)
+            logging.info("Sudeepify output:\n%s", raw)
         except Exception:
-            logging.exception("Result generation failed for %r", query)
+            logging.exception("Sudeepify failed for %r; showing raw results", query)
             return self._fallback_results(query, city, sources)
 
-        allowed_urls = {s["url"] for s in sources}
-        results = []
+        rewrites: Dict[int, tuple] = {}
         for line in raw.splitlines():
-            parts = [p.strip() for p in line.strip().strip("-*• ").split("|")]
-            if len(parts) != 4 or not all(parts[:1] + parts[2:]):
+            m = re.match(r"^\W*(\d+)\W*\|(.+?)\|(.+)$", line.strip())
+            if not m:
                 continue
-            name, url, title, snippet = parts
-            title = re.sub(r"^\d+[.)]\s*", "", title)
-            if BANNED_TITLE_RE.search(title):
-                logging.info("Dropping formula title: %s", title)
-                continue
-            if url not in allowed_urls:
-                url = f"https://www.google.com/search?q={quote_plus(f'{name} {city}')}"
-            results.append(f"{_clean(title)}|{url}|{_clean(snippet)}")
+            idx, title, snippet = int(m.group(1)) - 1, _clean(m.group(2)), _clean(m.group(3))
+            if 0 <= idx < len(sources) and title and not BANNED_TITLE_RE.search(title):
+                rewrites[idx] = (title.replace(":", " -"), snippet)
 
-        if len(results) < 3:
-            logging.warning("Only %d valid results parsed. Using fallback.", len(results))
-            return self._fallback_results(query, city, sources)
-        return results[:7]
+        logging.info("Sudeepified %d/%d results", len(rewrites), len(sources))
+        # Funny ones first; any the model skipped stay at the bottom with their real text.
+        funny, plain = [], []
+        for i, s in enumerate(sources):
+            if i in rewrites:
+                title, snippet = rewrites[i]
+                funny.append(f"{title}|{s['url']}|{snippet}")
+            else:
+                plain.append(f"{s['title']}|{s['url']}|{s['body'] or 'Details inside, macha.'}")
+        return funny + plain
 
     def _fallback_results(self, query: str, city: str, sources: List[Dict[str, str]]) -> List[str]:
         """No LLM: show the real search results as-is rather than inventing anything."""
