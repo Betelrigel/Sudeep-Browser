@@ -218,7 +218,7 @@
                 {% if parts|length >= 3 %}
                     <div class="result-item">
                         <h3 class="result-title">
-                            <a href="#" class="result-link">{{ parts[0] }}</a>
+                            <a href="{{ parts[1] if parts[1].startswith(('http://', 'https://')) else '#' }}" class="result-link" target="_blank" rel="noopener noreferrer">{{ parts[0] }}</a>
                         </h3>
                         <div class="result-url">{{ parts[1] }}</div>
                         <div class="result-snippet">{{ parts[2] }}</div>
