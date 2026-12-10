@@ -45,12 +45,13 @@ Generate **exactly 7** funny results in Google format:
 - NO numberings
 - NO other domains
 - Keep every title and description relevant to the query; do not inject unrelated animals, naps, bikes, or auto-GPS jokes
+- Do not repeat the search query in a title; use only the relevant funny angle
 - For pub/nightlife searches, use Bangalore details such as Indiranagar or Koramangala crowds, traffic, cover charges, and brewpub hype
 - Use city-specific details only when they fit the query
 - NO extra text
 """
             response = litellm.completion(
-                model="groq/llama-3.1-8b-instant",
+                model="groq/openai/gpt-oss-20b",
                 api_key=self.groq_api_key,
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.94,
@@ -112,7 +113,7 @@ Generate **exactly 7** funny results in Google format:
             ]
 
         return [
-            f"{search_term}: {joke}|https://sudeep.ai/{slug}-{i + 1}|{description}"
+            f"{joke}|https://sudeep.ai/{slug}-{i + 1}|{description}"
             for i, (joke, description) in enumerate(jokes)
         ]
 
@@ -135,10 +136,14 @@ Generate **exactly 7** funny results in Google format:
                 temperature=0.95,
                 max_tokens=80
             )
-            return response.choices[0].message.content.strip()
+            comment = (response.choices[0].message.content or "").strip()
+            if comment:
+                return comment
+
+            logging.warning("Sudeep Mode returned an empty comment for %r in %s", query, city)
         except Exception:
             logging.exception("Sudeep Mode comment generation failed for %r in %s", query, city)
-            return f"Ayyo, {query} is stuck in {city} traffic; even the punchline is running late, macha!"
+        return f"Ayyo, {query} is stuck in {city} traffic; even the punchline is running late, macha!"
 
     # ==================== KICKOFF ====================
     def kickoff(self, query: str, city: str | None = None):
