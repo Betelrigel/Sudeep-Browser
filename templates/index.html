@@ -121,6 +121,124 @@
             text-decoration: underline;
         }
 
+        /* === SUDEEP VENTURES: PITCH GENERATOR === */
+        .pitch-dialog {
+            border: none;
+            border-radius: 16px;
+            padding: 0;
+            width: min(560px, calc(100vw - 24px));
+            max-height: calc(100vh - 24px);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            color: #333;
+            text-align: left;
+        }
+        .pitch-dialog::backdrop {
+            background: rgba(20, 20, 20, 0.55);
+        }
+        .pitch-head {
+            background: #fff3cd;
+            border-bottom: 1px solid #ffeeba;
+            padding: 16px 20px;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .pitch-head h2 {
+            margin: 0;
+            font-size: 18px;
+            color: #856404;
+        }
+        .pitch-head p {
+            margin: 4px 0 0;
+            font-size: 12px;
+            color: #9a7b1c;
+        }
+        .pitch-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            line-height: 1;
+            color: #856404;
+            cursor: pointer;
+            padding: 0 4px;
+        }
+        .pitch-body {
+            padding: 20px;
+        }
+        .pitch-name {
+            font-size: 26px;
+            font-weight: bold;
+            color: #1a0dab;
+            margin: 0 0 6px;
+            word-break: break-word;
+        }
+        .pitch-line {
+            font-size: 16px;
+            line-height: 1.5;
+            margin: 0 0 18px;
+        }
+        .pitch-stat {
+            border-left: 3px solid #fbbc05;
+            padding: 6px 12px;
+            margin: 0 0 12px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        .pitch-stat b {
+            display: block;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #70757a;
+            margin-bottom: 2px;
+        }
+        .pitch-quote {
+            font-style: italic;
+        }
+        .pitch-quote cite {
+            display: block;
+            font-style: normal;
+            font-size: 12px;
+            color: #70757a;
+            margin-top: 4px;
+        }
+        .pitch-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 0 20px 20px;
+        }
+        .pitch-actions button {
+            flex: 1 1 auto;
+            min-height: 44px;
+            padding: 10px 16px;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            border: 1px solid #dadce0;
+            background: #f8f9fa;
+            color: #3c4043;
+        }
+        .pitch-actions .pitch-primary {
+            background: #1a73e8;
+            border-color: #1a73e8;
+            color: #fff;
+        }
+        .pitch-actions button:hover {
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+        }
+        .pitch-card.shuffle {
+            animation: pitch-in 0.25s ease-out;
+        }
+        @keyframes pitch-in {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: none; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .pitch-card.shuffle { animation: none; }
+        }
+
         /* Adjust bottom padding so content doesn’t overlap footer */
         body {
             padding-bottom: 70px;
@@ -170,23 +288,228 @@
         </form>
     </div>
 
+    <!-- SUDEEP VENTURES: PEAK BANGALORE STARTUP GENERATOR (client-side only) -->
+    <dialog id="pitch-dialog" class="pitch-dialog" aria-labelledby="pitch-title">
+        <div class="pitch-head">
+            <div>
+                <h2 id="pitch-title">Sudeep Ventures — Peak Bangalore Startup Generator</h2>
+                <p>Pre-revenue. Post-traffic. 100% unicorn energy, macha.</p>
+            </div>
+            <button type="button" class="pitch-close" data-close aria-label="Close">&times;</button>
+        </div>
+        <div class="pitch-body pitch-card" id="pitch-card" aria-live="polite">
+            <p class="pitch-name" id="pitch-name"></p>
+            <p class="pitch-line" id="pitch-line"></p>
+            <div class="pitch-stat"><b>Funding</b><span id="pitch-funding"></span></div>
+            <div class="pitch-stat"><b>Target market</b><span id="pitch-market"></span></div>
+            <div class="pitch-stat pitch-quote"><b>Investor says</b><span id="pitch-quote"></span><cite id="pitch-investor"></cite></div>
+        </div>
+        <div class="pitch-actions">
+            <button type="button" class="pitch-primary" id="pitch-another">Pitch Another Idea, Macha</button>
+            <button type="button" id="pitch-copy">Copy Pitch</button>
+            <button type="button" data-close>Back to Search</button>
+        </div>
+    </dialog>
+
     <footer>
-        © 2025 Sudeep Search. Created by 
+        © 2025 Sudeep Search. Created by
         <a href="https://www.linkedin.com/in/marina-ts-446939212/" target="_blank">Marina TS</a>. <br><br>
         Enjoying Sudeep? <a href="https://buymeacoffee.com/MarinaTS" target="_blank">Buy me a coffee ☕</a>
     </footer>
 
     <script>
-        // === I'M FEELING LUCKY ===
-        document.getElementById('lucky-button').addEventListener('click', () => {
-            const query = document.getElementById('query-input').value.trim();
-            const city = document.getElementById('city-input').value;
-            if (!query) {
-                alert("Ayyo, type something da!");
-                return;
-            }
-            window.location.href = `/search?q=${encodeURIComponent(query)}&city=${encodeURIComponent(city)}&lucky=1`;
-        });
+        // === I'M FEELING LUCKY → SUDEEP VENTURES PITCH GENERATOR (no server, no LLM) ===
+        (() => {
+            const NAMES = [
+                "SilkBoard.ai", "AnnaWon'tCome", "SwalpaAdjust", "DepositGone", "MeterMele50", "SceneIlla",
+                "LastMetro", "OneAndHalf", "HSRHustle", "PotholePay", "BrewskiOS", "ORRbit", "FilterStack",
+                "MachaPay", "GuruGPT", "Darshini Cloud", "StagEntry", "KoramangalaKart", "RainCheck.blr",
+                "WhitefieldWait", "CTRL+Dosa", "SurgeSaathi", "Bescom Busy", "NammaNotion", "PeakHourLabs",
+            ];
+            const NAME_PREFIX = ["Namma", "Swalpa", "Sakkath", "Bombat", "Silk", "Maga", "Guru", "Macha", "Thindi", "Gully"];
+            const NAME_SUFFIX = [".ai", "ly", "Hub", "Stack", "X", "OS", "Labs", "Pay", "Verse", "GPT", "Kart", "Cloud"];
+
+            // Full hand-written pitches...
+            const PITCHES = [
+                "Uber for finding an empty table at Rameshwaram Cafe on Sunday morning",
+                "AI-powered B2B SaaS to split bills when one guy only had lime soda",
+                "Tinder for finding a flatmate in HSR who won't steal your cult.fit towel or pitch an AI wrapper at 2 AM",
+                "Blockchain-verified excuse generator for reaching office 2 hours late from Whitefield",
+                "Real-time Silk Board traffic oracle that just says \"don't, maga\" and closes itself",
+                "Subscription service that negotiates with auto annas so you never hear \"meter mele 50\" again",
+                "LinkedIn for landlords to rate tenants who asked for their 10-month deposit back",
+                "Swiggy Genie but it only delivers the charger you left at the Indiranagar pub",
+                "Computer vision that detects whether a Koramangala pub will reject your stag entry before you book the Rapido",
+                "Predictive umbrella-as-a-service for the exact 4:47 PM Bangalore rain",
+                "Gamified loyalty app that rewards you for surviving the ORR without honking, guru",
+                "Uber Pool for sharing one Rapido among five drunk machas at 1 AM",
+                "AI-native water tanker tracker for apartments in Whitefield, now with Slack alerts",
+                "Pothole NFT marketplace where every crater on Outer Ring Road is a limited drop",
+                "Zomato for sambar refills at Darshinis, with surge pricing on Sunday mornings",
+                "Generative AI that writes your \"swalpa adjust maadi\" in 14 corporate tones",
+                "CRED for paying back the friend who covered your Toit bill in 2019",
+                "Calendar app that auto-adds 45 minutes of buffer to every meeting near Hebbal flyover",
+                "Matrimony platform matching founders who both want to quit Bangalore and both never will",
+                "Peer-to-peer parking marketplace for one square foot of 12th Main, Indiranagar",
+                "Hyperlocal LLM fine-tuned on BMTC conductor dialogue",
+                "Agentic AI that attends your standup while you are stuck at Tin Factory",
+            ];
+            // ...plus mix-and-match "X for Y" combinations so repeats feel fresh
+            const PRODUCTS = [
+                "Uber", "Tinder", "Notion", "AI-first B2B SaaS", "Blockchain-verified marketplace", "A YC-rejected LLM wrapper",
+                "Swiggy Instamart", "A D2C subscription box", "A gamified super-app", "An agentic copilot", "Web3 DAO", "Hyperlocal Slack",
+            ];
+            const PROBLEMS = [
+                "finding parking on 100 Feet Road before last call",
+                "booking an auto from MG Road at 1 AM without a 3x surge",
+                "explaining to your landlord why the geyser is \"not your fault, sir\"",
+                "dodging the ESOP bro at the Byg Brewski table next to you",
+                "getting a filter coffee at Brahmin's before the 7 AM queue forms",
+                "surviving the Bellandur stretch with your sanity and suspension intact",
+                "finding a 1BHK in Koramangala under ₹40k that is not a converted staircase",
+                "convincing your parents that \"founder\" is a real job, da",
+                "catching the last Namma Metro after one more pint",
+                "tracking which friend still owes you for the Goa trip",
+                "waiting out the Bangalore rain without missing your Rapido",
+                "getting a table at a Church Street brewery on a Friday without knowing a guy",
+            ];
+
+            const FUNDING_ROUND = ["Pre-seed", "Seed Round", "Series A", "Bridge Round", "Series B", "Friends & Family Round", "Angel Round"];
+            const FUNDING_AMOUNT = ["₹4.2 Cr", "₹69 lakh", "$2M", "₹12 Cr", "₹1.5 Cr", "$500K", "₹420 Cr (on paper)", "₹8 lakh and a Royal Enfield"];
+            const FUNDING_HOW = [
+                "raised over 3 filter coffees at Third Wave, Indiranagar",
+                "closed in a Rapido stuck at Silk Board",
+                "signed on a Toit napkin at 12:58 AM",
+                "pitched entirely through a society WhatsApp group",
+                "raised after one LinkedIn post that said \"humbled\"",
+                "committed by an uncle at a Koramangala wedding",
+                "secured during a 4-hour HSR power cut, laptop at 3% battery",
+                "closed while waiting for a table at CTR",
+                "raised in a BMTC Volvo between Marathahalli and Domlur",
+                "pledged by a Whitefield founder who exited to a bigger Whitefield founder",
+            ];
+            const VALUATION = [
+                "valued at ₹1,000 Cr because the deck had a dark mode",
+                "valuation pending until Silk Board clears",
+                "now a soonicorn (soon = 2047)",
+                "valued at 7x the rent of a 2BHK in Indiranagar",
+                "valuation computed using vibes and one Excel tab",
+            ];
+
+            const MARKETS = [
+                "1.4 crore Bangaloreans currently stuck on ORR",
+                "Every techie in Bellandur who says \"just 5 minutes, macha\"",
+                "HSR flatmates with a shared Netflix and zero shared groceries",
+                "Founders who moved to Bangalore for the weather and stayed for the traffic",
+                "Koramangala pub-goers rejected at the door for being stags",
+                "Whitefield parents who have accepted 2 hours to reach Indiranagar",
+                "Anyone who has ever said \"swalpa adjust maadi\" to a landlord",
+                "Engineers who own three mechanical keyboards and no umbrella",
+                "Auto annas, reluctantly",
+                "Every PG resident in BTM with a startup idea and a 9 AM standup",
+            ];
+
+            // Fictional investors only: no real firms or people are quoted
+            const QUOTES = [
+                "Disruptive, guru. Let's circle back after Silk Board clears.",
+                "Love it, maga. Can we make it AI-native and also a bit Web3?",
+                "Strong team. Weak parking. We're in.",
+                "What's your moat? Apart from the drains on ORR?",
+                "This is the Uber of Ubers. Send me the deck on WhatsApp, da.",
+                "I'll lead the round if you put my nephew on the board.",
+                "Revenue is a Mumbai concept. Here we believe in vibes.",
+                "Huge TAM. Every Bangalorean is stuck somewhere right now.",
+                "Pivot to B2B and I'll buy the next round of pitchers.",
+                "Can it run on Bangalore airport Wi-Fi? Then it scales.",
+                "Sakkath idea. Let's do a quick 3-hour call from my car.",
+                "Very exciting, boss. We'll pass, but we'll pass excitedly.",
+            ];
+            const INVESTORS = [
+                "Associate, Peak Traffic Partners", "GP, Silk Board Capital", "Namma Angels Network", "Partner, ORR Ventures",
+                "Principal, Filter Kaapi Fund", "Koramangala Seed Collective", "Your friend's uncle who \"invests\"",
+                "Scout, Swalpa Adjust Capital", "Managing Partner, Pothole Growth Fund", "LP, Hebbal Flyover Holdings",
+            ];
+
+            const recent = new Map();
+            // Random pick that avoids the last few picks from the same list
+            const pick = (key, arr, memory = Math.min(5, arr.length - 1)) => {
+                const seen = recent.get(key) || [];
+                let i;
+                do { i = Math.floor(Math.random() * arr.length); } while (seen.includes(i));
+                seen.push(i);
+                if (seen.length > memory) seen.shift();
+                recent.set(key, seen);
+                return arr[i];
+            };
+
+            const makePitch = () => {
+                const name = Math.random() < 0.6 ? pick("name", NAMES) : pick("pre", NAME_PREFIX) + pick("suf", NAME_SUFFIX);
+                const line = Math.random() < 0.55
+                    ? pick("pitch", PITCHES)
+                    : `${pick("prod", PRODUCTS)} for ${pick("prob", PROBLEMS)}`;
+                const funding = `${pick("round", FUNDING_ROUND)}: ${pick("amt", FUNDING_AMOUNT)} ${pick("how", FUNDING_HOW)}` +
+                    (Math.random() < 0.4 ? `, ${pick("val", VALUATION)}` : "");
+                return {
+                    name, line, funding,
+                    market: pick("market", MARKETS),
+                    quote: pick("quote", QUOTES),
+                    investor: pick("inv", INVESTORS),
+                };
+            };
+
+            const dialog = document.getElementById("pitch-dialog");
+            const card = document.getElementById("pitch-card");
+            const copyBtn = document.getElementById("pitch-copy");
+            const $ = (id) => document.getElementById(id);
+            let current = null;
+
+            const render = () => {
+                current = makePitch();
+                $("pitch-name").textContent = current.name;
+                $("pitch-line").textContent = current.line;
+                $("pitch-funding").textContent = current.funding;
+                $("pitch-market").textContent = current.market;
+                $("pitch-quote").textContent = `"${current.quote}"`;
+                $("pitch-investor").textContent = `— ${current.investor}`;
+                copyBtn.textContent = "Copy Pitch";
+                card.classList.remove("shuffle");
+                void card.offsetWidth; // restart the animation
+                card.classList.add("shuffle");
+            };
+
+            const pitchText = (p) =>
+                `🚀 ${p.name}\n${p.line}\n\n💰 ${p.funding}\n🎯 Target market: ${p.market}\n🗣️ "${p.quote}" — ${p.investor}\n\nGenerated by Sudeep Ventures, macha.`;
+
+            const copy = async () => {
+                const text = pitchText(current);
+                try {
+                    await navigator.clipboard.writeText(text);
+                } catch {
+                    const ta = document.createElement("textarea");
+                    ta.value = text;
+                    ta.style.position = "fixed";
+                    ta.style.opacity = "0";
+                    dialog.appendChild(ta);
+                    ta.select();
+                    document.execCommand("copy");
+                    ta.remove();
+                }
+                copyBtn.textContent = "Copied, da!";
+            };
+
+            document.getElementById("lucky-button").addEventListener("click", () => {
+                render();
+                dialog.showModal();
+            });
+            $("pitch-another").addEventListener("click", render);
+            copyBtn.addEventListener("click", copy);
+            dialog.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => {
+                dialog.close();
+                $("query-input").focus();
+            }));
+            // Click on the dark backdrop closes it too
+            dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+        })();
     </script>
 </body>
 </html>
