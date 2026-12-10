@@ -1,6 +1,5 @@
 import os
 import logging
-import random
 import re
 from typing import List
 from dotenv import load_dotenv
@@ -16,7 +15,7 @@ class SudeepSearchCrew:
         if not self.groq_api_key:
             logging.warning("GROQ_API_KEY missing. LLM disabled, da!")
         else:
-            logging.info(f"Groq API ready: {self.groq_api_key[:6]}...")
+            logging.info("Groq API key configured.")
 
         self.indian_cities = ["Bangalore", "Mumbai", "Delhi", "Chennai", "Hyderabad", "Pune", "Kolkata"]
 
@@ -35,9 +34,9 @@ You are Sudeep, sarcastic Bangalore techie from {city}.
 Query: "{query}"
 
 Generate **exactly 7** funny results in Google format:
-- Title: Full funny sentence in Bangalore English
+- Title: A full funny sentence directly about the subject of the query, in Bangalore English
 - Fake URL: https://sudeep.ai/[funny-path-based-on-query]
-  - Path: Must include query + funny Bangalore twist (e.g., cats-sleep-on-bikes, kaapi-for-cats)
+  - Path: Must include the query subject and a relevant Bangalore twist
 - Description: 1 short funny sentence
 
 **RULES**:
@@ -45,11 +44,10 @@ Generate **exactly 7** funny results in Google format:
 - Each line: Title|https://sudeep.ai/funny-path|Description
 - NO numberings
 - NO other domains
-- Path must be relevant + funny
+- Keep every title and description relevant to the query; do not inject unrelated animals, naps, bikes, or auto-GPS jokes
+- For pub/nightlife searches, use Bangalore details such as Indiranagar or Koramangala crowds, traffic, cover charges, and brewpub hype
+- Use city-specific details only when they fit the query
 - NO extra text
-
-Example:
-Cats in Bengaluru sleep on bikes like they own the road, da!|https://sudeep.ai/cats-sleep-on-bikes|They park better than humans, macha!
 """
             response = litellm.completion(
                 model="groq/llama-3.1-8b-instant",
@@ -83,47 +81,49 @@ Cats in Bengaluru sleep on bikes like they own the road, da!|https://sudeep.ai/c
             return self._fallback_sudeep_ai_links(query, city)
 
     def _fallback_sudeep_ai_links(self, query: str, city: str) -> List[str]:
-        q = query.lower().replace(' ', '-')
-        paths = [
-            f"{q}-sleep-on-bikes",
-            f"kaapi-for-{q}",
-            f"{q}-in-traffic-jam",
-            f"namma-{q}-vibes",
-            f"{q}-vs-auto-drivers",
-            f"filter-kaapi-{q}",
-            f"top-{q}-in-30-mins"
-        ]
-        titles = [
-            f"{query} in {city} sleep on bikes like they own the road, da!",
-            f"Namma {query} wake up only for filter kaapi, macha!",
-            f"This {query} has fur softer than your AC blanket, saar!",
-            f"Traffic jam? {query} use it as free nap time, yaar!",
-            f"{query} here are so lazy, even Google can’t track them!",
-            f"Filter kaapi + {query} = perfect Bengaluru morning, boss!",
-            f"One meow from {query} and auto driver gives free ride, ayyo!"
-        ]
-        descs = [
-            "They park better than humans, da!",
-            "One sip and they’re back to sleep!",
-            "Soft like Koramangala clouds!",
-            "30 mins = full charge nap!",
-            "Even GPS says 'lost', macha!",
-            "Brain + purr = 100%!",
-            "Too garam, too cute!"
-        ]
+        search_term = " ".join(query.split()).replace("|", " ")
+        slug = re.sub(r"[^a-z0-9]+", "-", search_term.lower()).strip("-")[:60].strip("-")
+        slug = slug or "search"
+        is_nightlife_query = re.search(
+            r"\b(pub|pubs|bar|bars|brewpub|brewery|breweries|nightlife|club|clubs|beer|cocktail|cocktails|happy hour)\b",
+            search_term,
+            re.IGNORECASE,
+        )
+
+        if is_nightlife_query:
+            jokes = [
+                ("traffic reaches happy hour before you do", "Indiranagar traffic: the opening act nobody asked for, macha!"),
+                ("the cover charge arrives before the menu", "Wallet gets the first round of cardio, saar!"),
+                ("Koramangala crowds treat a table like a rare booking", "Reservation confirmed; finding parking is the real adventure, da!"),
+                ("every brewpub claims its hops have a backstory", "At this point the beer needs its own podcast, yaar!"),
+                ("the queue has its own weekend plans", "One more group joins and it becomes a Koramangala landmark, macha!"),
+                ("craft beer comes with a full TED Talk", "Nice pint, boss; now let the barley enjoy some peace!"),
+                ("the auto ride costs almost as much as the first round", "Bangalore math: surge pricing is the strongest spirit, da!"),
+            ]
+        else:
+            jokes = [
+                (f"even the {city} traffic wants a say", "Useful info, minus the 40-minute detour, macha!"),
+                ("gets reviewed with peak Bangalore confidence", "Everyone is an expert until the signal turns red, da!"),
+                ("has a queue before anyone knows why", "Namma Bangalore: first we wait, then we ask what for, saar!"),
+                ("sounds simple until the city adds traffic", "Allow extra time; the roads have other plans, yaar!"),
+                ("is now part of someone's Koramangala debate", "Strong opinions, zero parking, classic Bangalore, macha!"),
+                ("gets a filter-coffee-fueled analysis", "One more sip and the review becomes a podcast, boss!"),
+                ("might be faster than crossing town for it", "In Bangalore, distance is measured in signals, da!"),
+            ]
+
         return [
-            f"{titles[i]}|https://sudeep.ai/{paths[i]}|{descs[i]}"
-            for i in range(7)
+            f"{search_term}: {joke}|https://sudeep.ai/{slug}-{i + 1}|{description}"
+            for i, (joke, description) in enumerate(jokes)
         ]
 
     # ==================== COMMENT ====================
     def generate_comment(self, query: str, city: str | None = None) -> str:
         city = city or "Bangalore"
         if not self.groq_api_key:
-            return f"Ayyo, no API key da! Sudeep sleeping in {city}!"
+            return f"Ayyo, {query} is waiting for its Bangalore roast; Sudeep's API key is taking a day off, macha!"
         try:
             response = litellm.completion(
-                model="groq/llama-3.1-8b-instant",
+                model="groq/openai/gpt-oss-20b",
                 api_key=self.groq_api_key,
                 messages=[{
                     "role": "system",
@@ -136,8 +136,9 @@ Cats in Bengaluru sleep on bikes like they own the road, da!|https://sudeep.ai/c
                 max_tokens=80
             )
             return response.choices[0].message.content.strip()
-        except:
-            return f"Ayyo, server took filter coffee break in {city}, macha!"
+        except Exception:
+            logging.exception("Sudeep Mode comment generation failed for %r in %s", query, city)
+            return f"Ayyo, {query} is stuck in {city} traffic; even the punchline is running late, macha!"
 
     # ==================== KICKOFF ====================
     def kickoff(self, query: str, city: str | None = None):
