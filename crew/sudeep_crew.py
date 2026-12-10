@@ -1,6 +1,7 @@
 import os
 import logging
 import re
+import time
 from typing import Dict, List
 from urllib.parse import quote_plus
 from dotenv import load_dotenv
@@ -73,25 +74,47 @@ class SudeepSearchCrew:
 
     # ==================== WEB SEARCH ====================
     def _web_search(self, query: str, city: str, max_results: int = 10) -> List[Dict[str, str]]:
-        """Real web results via DuckDuckGo. Returns [] on any failure."""
-        try:
-            try:
-                from ddgs import DDGS
-            except ImportError:
-                from duckduckgo_search import DDGS
+        """Real web results via the ddgs metasearch library. Returns [] if every backend fails.
 
-            search_query = query if city.lower() in query.lower() else f"{query} {city}"
-            raw = DDGS().text(search_query, region="in-en", safesearch="moderate", max_results=max_results) or []
+        Search engines often rate-limit or block cloud IPs (Vercel), so try several backends
+        within a small time budget before giving up.
+        """
+        try:
+            from ddgs import DDGS
+            backends = ["auto", "duckduckgo", "bing", "brave", "mojeek"]
+        except ImportError:
+            try:
+                from duckduckgo_search import DDGS
+                backends = ["auto", "html", "lite"]
+            except ImportError:
+                logging.error("Neither ddgs nor duckduckgo_search is installed; web search disabled")
+                return []
+
+        search_query = query if city.lower() in query.lower() else f"{query} {city}"
+        deadline = time.monotonic() + 7
+        for backend in backends:
+            if time.monotonic() > deadline:
+                logging.warning("Web search time budget used up; giving up")
+                break
+            try:
+                raw = DDGS(timeout=4).text(
+                    search_query, region="in-en", safesearch="moderate",
+                    max_results=max_results, backend=backend,
+                ) or []
+            except Exception as e:
+                logging.warning("Web search backend %r failed for %r: %s: %s",
+                                backend, search_query, type(e).__name__, e)
+                continue
             results = [
                 {"title": _clean(r.get("title")), "url": r.get("href", "").strip(), "body": _clean(r.get("body"))}
                 for r in raw
                 if r.get("href", "").startswith(("http://", "https://"))
             ]
-            logging.info("Web search returned %d results for %r", len(results), search_query)
-            return results
-        except Exception:
-            logging.exception("Web search failed for %r", query)
-            return []
+            logging.info("Web search (%s) returned %d results for %r", backend, len(results), search_query)
+            if results:
+                return results
+        logging.error("All web search backends returned nothing for %r", search_query)
+        return []
 
     # ==================== RESULTS ====================
     def _generate_custom_results(self, query: str, city: str, sources: List[Dict[str, str]]) -> List[str]:
@@ -99,8 +122,48 @@ class SudeepSearchCrew:
             return self._fallback_results(query, city, sources)
 
         if not sources:
-            return self._fallback_results(query, city, sources)
+            return self._from_known_places(query, city) or self._fallback_results(query, city, sources)
         return self._sudeepify(query, city, sources[:7])
+
+    def _from_known_places(self, query: str, city: str) -> List[str]:
+        """Live search failed: have the model list well-known real entities, each linked to a Google search."""
+        nightlife = ""
+        if NIGHTLIFE_RE.search(query):
+            nightlife = " For Bangalore pubs think of places like Toit, Arbor Brewing Company, Biergarten, Bob's Bar, Windmills Craftworks, Pecos, Watson's, Byg Brewski, The Bier Library."
+        prompt = f"""Someone in {city} searched "{query}". Live search is down.
+List 7 real, well-known, currently operating places/things in {city} that answer this search and that you are confident exist. Never invent names.{nightlife}
+
+One line each, format exactly:
+name|title|snippet
+
+- name: the real name plus area, e.g. "Toit, Indiranagar".
+- title: ONE flowing chaotic sentence, 8-18 words, naming the place, with Bangalore slang (maga, macha, bro, guru, da, sakkath, full scene) and a Bangalore reference. No dashes, no colons. Every title starts differently.
+  Target vibe: "Watson in Indiranagar full booze and karaoke where every drunk maga thinks he's Arijit Singh"
+- snippet: one or two sarcastic sentences with one real fact about the place.
+
+No other text."""
+        try:
+            raw = self._complete(
+                [{"role": "system", "content": VOICE}, {"role": "user", "content": prompt}],
+                temperature=0.9,
+                max_tokens=2500,
+            )
+            logging.info("Known-places output:\n%s", raw)
+        except Exception:
+            logging.exception("Known-places generation failed for %r", query)
+            return []
+
+        results = []
+        for line in raw.splitlines():
+            parts = [_clean(p) for p in line.strip().strip("-*• ").split("|")]
+            if len(parts) != 3 or not all(parts):
+                continue
+            name, title, snippet = parts
+            name = re.sub(r"^\d+[.)]\s*", "", name)
+            title = re.sub(r"\s*[:|]\s*|\s+[-–—]+\s*|\s*[–—]+\s+", " ", title).strip(" -–—,")
+            url = f"https://www.google.com/search?q={quote_plus(f'{name} {city}')}"
+            results.append(f"{title}|{url}|{snippet}")
+        return results[:7]
 
     def _sudeepify(self, query: str, city: str, sources: List[Dict[str, str]]) -> List[str]:
         """One batch LLM call that rewrites real search titles/snippets in Sudeep's voice.
